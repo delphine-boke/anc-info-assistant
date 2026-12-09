@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from openai import OpenAI
 from dotenv import load_dotenv
+from rag import retrieve
 
 
 load_dotenv()
@@ -133,7 +134,15 @@ async def ask(request: Request):
             system_content = SYSTEM_PROMPT + "\n\nIMPORTANT: The user described a symptom. Give general WHO-aligned information, then clearly say they should confirm with a health worker. Do not say it is definitely normal."
         else:
             system_content = SYSTEM_PROMPT
-
+        # v2: inject WHO context for safe & borderline
+        if safety in ("safe", "borderline"):
+            try:
+                relevant = retrieve(question, k=2)
+                context = "\n\n".join(relevant)
+                system_content += f"\n\nRelevant excerpts from WHO ANC guidelines:\n{context}"
+            except Exception:
+                pass  # fail open if retrieval has an issue
+    
         yield f"data: {json.dumps({'step': 'Reviewing your question...'})}\n\n"
 
         stream = client.chat.completions.create(
@@ -152,7 +161,8 @@ async def ask(request: Request):
             if chunk.choices[0].delta.content:
                 token = chunk.choices[0].delta.content
                 yield f"data: {json.dumps({'token': token})}\n\n"
-
+        source_note = "\n\nSource: WHO Recommendations on Antenatal Care for a Positive Pregnancy Experience\nhttps://www.who.int/publications/i/item/9789241549912"
+        yield f"data: {json.dumps({'token': source_note})}\n\n"
         yield f"data: {json.dumps({'done': True})}\n\n"
     
     return StreamingResponse(generate(), media_type="text/event-stream")
