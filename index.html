@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ANC Information Assistant</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 20px; }
+    #chat { border: 1px solid #ddd; border-radius: 8px; padding: 16px; min-height: 300px; margin-bottom: 16px; background: #fafafa; }
+    .msg { margin: 10px 0; }
+    .user { color: #0066cc; }
+    .bot { color: #222; white-space: pre-wrap; }
+    input { width: 70%; padding: 8px; }
+    button { padding: 8px 16px; }
+  </style>
+</head>
+<body>
+  <h2>ANC Information Assistant (Prototype)</h2>
+  <p style="color:#666;">General information only · Not medical advice</p>
+  <div id="chat"></div>
+  <input id="q" placeholder="Ask about visits, nutrition, nausea, when to seek care..." />
+  <button onclick="ask()">Ask</button>
+
+  <script>
+    async function ask() {
+      const q = document.getElementById("q").value.trim();
+      if (!q) return;
+      const chat = document.getElementById("chat");
+      chat.innerHTML += `<div class="msg user"><b>You:</b> ${q}</div>`;
+      document.getElementById("q").value = "";
+
+      const res = await fetch("/ask", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({question: q})
+      });
+      const data = await res.json();
+      chat.innerHTML += `<div class="msg bot"><b>Assistant:</b>\n${data.answer}</div>`;
+      chat.scrollTop = chat.scrollHeight;
+    }
+    document.getElementById("q").addEventListener("keypress", e => { if (e.key === "Enter") ask(); });
+  </script>
+</body>
+</html>
+
