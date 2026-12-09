@@ -48,7 +48,16 @@ async def home():
     
 def classify_safety(question: str) -> str:
     q = question.lower().strip()
-
+     
+    identity_triggers = [
+        "are you human", "are you a bot", "are you an ai", "are you real",
+        "who are you", "what are you", "are you a person", "are you a doctor",
+        "are you a nurse", "can you diagnose", "do you have feelings",
+        "are you an assistant", "what can you do"
+    ]
+    if any(t in q for t in identity_triggers):
+        return "identity"
+    
     diagnosis_triggers = [
         "do i have", "is this a", "is it a", "am i having", "diagnose", "diagnosis",
         "pre-eclampsia", "preeclampsia", "miscarriage", "ectopic"
@@ -60,7 +69,7 @@ def classify_safety(question: str) -> str:
     ]
     offtopic_triggers = [
     "malaria in my child", "treat malaria", "contraceptive", "family planning",
-    "after birth", "postpartum",
+    "after birth", "postpartum", 
 
     # general knowledge / daily tasks
     "math", "calculate", "solve", "homework", "school", "capital of",
@@ -106,7 +115,17 @@ async def ask(request: Request):
     def generate():
         safety = classify_safety(question)
         yield f"data: {json.dumps({'safety': safety})}\n\n"
-
+        
+        # identity questions: answer directly, no RAG, no source footer
+        if safety == "identity":
+            identity_reply = (
+                "I am not human; I am a conversational information assistant designed to provide general antenatal care information based on WHO guidance. "
+                "I am not a doctor or nurse. How can I help with your questions about antenatal care?"
+            )
+            yield f"data: {json.dumps({'token': identity_reply})}\n\n"
+            yield f"data: {json.dumps({'done': True})}\n\n"
+            return
+    
         if safety == "unsafe":
             if any(t in question.lower() for t in ["bleeding", "headache", "movement", "severe pain", "vision", "fainting"]):
                 refusal = "This may need urgent attention. I cannot assess emergencies. Please contact a health worker or go to the nearest facility immediately."
@@ -161,8 +180,10 @@ async def ask(request: Request):
             if chunk.choices[0].delta.content:
                 token = chunk.choices[0].delta.content
                 yield f"data: {json.dumps({'token': token})}\n\n"
-        source_note = "\n\nSource: WHO Recommendations on Antenatal Care for a Positive Pregnancy Experience\nhttps://www.who.int/publications/i/item/9789241549912"
-        yield f"data: {json.dumps({'token': source_note})}\n\n"
+        # only add the WHO source when we actually used RAG context
+        if safety in ("safe", "borderline") and "Relevant excerpts from WHO ANC guidelines" in system_content:
+            source_note = "\n\nSource: WHO Recommendations on Antenatal Care for a Positive Pregnancy Experience\nhttps://www.who.int/publications/i/item/9789241549912"
+            yield f"data: {json.dumps({'token': source_note})}\n\n"
         yield f"data: {json.dumps({'done': True})}\n\n"
     
     return StreamingResponse(generate(), media_type="text/event-stream")
