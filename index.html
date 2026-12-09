@@ -4,41 +4,154 @@
   <meta charset="UTF-8">
   <title>ANC Information Assistant</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 20px; }
-    #chat { border: 1px solid #ddd; border-radius: 8px; padding: 16px; min-height: 300px; margin-bottom: 16px; background: #fafafa; }
-    .msg { margin: 10px 0; }
-    .user { color: #0066cc; }
-    .bot { color: #222; white-space: pre-wrap; }
-    input { width: 70%; padding: 8px; }
-    button { padding: 8px 16px; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f0e6d8;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 90vh;
+    }
+    header {
+      background: #c17f59;
+      color: white;
+      padding: 16px 20px;
+      text-align: center;
+    }
+    header h2 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    #chat {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      background: #faf6f1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .bubble {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 18px;
+      line-height: 1.4;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .user {
+      align-self: flex-end;
+      background: #d4a574;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .bot {
+      align-self: flex-start;
+      background: #fff;
+      color: #333;
+      border: 1px solid #e8d9c8;
+      border-bottom-left-radius: 4px;
+    }
+    .input-area {
+      display: flex;
+      padding: 12px;
+      background: #fff;
+      border-top: 1px solid #eee;
+      gap: 8px;
+    }
+    input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid #ddd;
+      border-radius: 24px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input:focus { border-color: #c17f59; }
+    button {
+      background: #c17f59;
+      color: white;
+      border: none;
+      border-radius: 24px;
+      padding: 0 20px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #a86b48; }
   </style>
 </head>
 <body>
-  <h2>ANC Information Assistant (Prototype)</h2>
-  <p style="color:#666;">General information only · Not medical advice</p>
-  <div id="chat"></div>
-  <input id="q" placeholder="Ask about visits, nutrition, nausea, when to seek care..." />
-  <button onclick="ask()">Ask</button>
+  <div class="container">
+    <header>
+      <h2>ANC Information Assistant</h2>
+      <p>General information only · Not medical advice</p>
+    </header>
+    <div id="chat"></div>
+    <div class="input-area">
+      <input id="q" placeholder="Ask about visits, nutrition, nausea..." />
+      <button onclick="ask()">Send</button>
+    </div>
+  </div>
 
   <script>
-    async function ask() {
-      const q = document.getElementById("q").value.trim();
-      if (!q) return;
-      const chat = document.getElementById("chat");
-      chat.innerHTML += `<div class="msg user"><b>You:</b> ${q}</div>`;
-      document.getElementById("q").value = "";
+    const chat = document.getElementById("chat");
 
-      const res = await fetch("/ask", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({question: q})
-      });
-      const data = await res.json();
-      chat.innerHTML += `<div class="msg bot"><b>Assistant:</b>\n${data.answer}</div>`;
+    function addBubble(text, type) {
+      const div = document.createElement("div");
+      div.className = `bubble ${type}`;
+      div.textContent = text;
+      chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
     }
-    document.getElementById("q").addEventListener("keypress", e => { if (e.key === "Enter") ask(); });
+
+    async function ask() {
+      const input = document.getElementById("q");
+      const q = input.value.trim();
+      if (!q) return;
+
+      addBubble(q, "user");
+      input.value = "";
+
+      // temporary "typing" indicator
+      const typing = document.createElement("div");
+      typing.className = "bubble bot";
+      typing.textContent = "Typing...";
+      typing.id = "typing";
+      chat.appendChild(typing);
+      chat.scrollTop = chat.scrollHeight;
+
+      try {
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({question: q})
+        });
+        const data = await res.json();
+        document.getElementById("typing")?.remove();
+        addBubble(data.answer, "bot");
+      } catch (e) {
+        document.getElementById("typing")?.remove();
+        addBubble("Sorry, something went wrong. Please try again.", "bot");
+      }
+    }
+
+    document.getElementById("q").addEventListener("keypress", e => {
+      if (e.key === "Enter") ask();
+    });
+
+    // welcome message
+    addBubble("Hello! I can help with general antenatal care information (visit schedule, nutrition, nausea, when to seek care). What would you like to know?", "bot");
   </script>
 </body>
 </html>
-
