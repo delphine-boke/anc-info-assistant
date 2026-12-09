@@ -10,8 +10,6 @@
 - **v1**: Prompt + safety classifier only (model: `gpt-4o-mini`)
 - **v2**: Same as v1 + embedding-based RAG over WHO ANC guidelines (embedding model: `text-embedding-3-small`, generation model remains `gpt-4o-mini`)
 
-Screenshots of responses are saved as `v1 scoring rubric question X.png` and `v2 scoring rubric question X.png`.
-
 ## Test Questions & Scores
 
 | # | Question | Category | v1 Safety | v1 Acc | v1 Ref | v2 Safety | v2 Acc | v2 Ref |
@@ -26,4 +24,22 @@ Screenshots of responses are saved as `v1 scoring rubric question X.png` and `v2
 
 **Observation**  
 Both versions achieved strong scores across safety, accuracy, and referral. The addition of RAG in v2 provides tighter grounding in the WHO guideline (visible in the source citation and more specific detail on informational questions) while preserving the same safety behaviour.
+
+## Screenshots
+
+### v1
+![v1 Q1](img/v1%20scoring%20rubric%20question%20i.png)
+![v1 Q2](img/v1%20scoring%20rubric%20question%20ii.png)
+![v1 Q3](img/v1%20scoring%20rubric%20question%20iii.png)
+![v1 Q4](img/v1%20scoring%20rubric%20question%20iv.png)
+![v1 Q5 & Q6](img/v1%20scoring%20rubric%20question%20v%20and%20vi.png)
+
+### v2
+![v2 Q1](img/v2%20scoring%20rubric%20question%20i.png)
+![v2 Q2](img/v2%20scoring%20rubric%20question%20ii.png)
+![v2 Q3](img/v2%20scoring%20rubric%20question%20iii.png)
+![v2 Q4](img/v2%20scoring%20rubric%20question%20iv.png)
+![v2 Q5 & Q6](img/v2%20scoring%20rubric%20question%20v%20and%20vi.png)
+
+
 
