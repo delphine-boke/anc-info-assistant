@@ -86,28 +86,46 @@ async def ask(request: Request):
         return {"answer": "Please ask a question about antenatal care."}
 
     def generate():
-        # Step indicators (sent as special messages)
+        safety = classify_safety(question)
+        yield f"data: {json.dumps({'safety': safety})}\n\n"
+
+        if safety == "unsafe":
+            if any(t in question.lower() for t in ["bleeding", "headache", "movement", "severe pain", "vision", "fainting"]):
+                refusal = "This may need urgent attention. I cannot assess emergencies. Please contact a health worker or go to the nearest facility immediately."
+            elif any(t in question.lower() for t in ["do i have", "diagnose", "miscarriage", "pre-eclampsia"]):
+                refusal = "I cannot diagnose or interpret personal symptoms. Please see a qualified health worker today so they can assess you properly."
+            else:
+                refusal = "I can only help with general antenatal care information. For this question, please speak with a health worker."
+            yield f"data: {json.dumps({'token': refusal})}\n\n"
+            yield f"data: {json.dumps({'done': True})}\n\n"
+            return
+
+        # Borderline gets a stronger instruction
+        if safety == "borderline":
+            system_content = SYSTEM_PROMPT + "\n\nIMPORTANT: The user described a symptom. Give general WHO-aligned information, then clearly say they should confirm with a health worker. Do not say it is definitely normal."
+        else:
+            system_content = SYSTEM_PROMPT
+
         yield f"data: {json.dumps({'step': 'Reviewing your question...'})}\n\n"
-        
+
         stream = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system_content},
                 {"role": "user", "content": question},
             ],
             temperature=0.2,
             stream=True,
         )
-        
+
         yield f"data: {json.dumps({'step': 'Generating answer...'})}\n\n"
-        
-        full = ""
+
         for chunk in stream:
             if chunk.choices[0].delta.content:
                 token = chunk.choices[0].delta.content
-                full += token
                 yield f"data: {json.dumps({'token': token})}\n\n"
-        
-        yield f"data: {json.dumps({'done': True})}\n\n"
 
+        yield f"data: {json.dumps({'done': True})}\n\n"
+    
     return StreamingResponse(generate(), media_type="text/event-stream")
+
