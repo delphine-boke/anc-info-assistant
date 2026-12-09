@@ -81,7 +81,7 @@ Every assistant response includes visible safety language. Full disclaimer and u
 
 ## Evaluation
 
-Test questions used for v1 (and later v2) are listed in `test_questions.txt` / `tests.md`.
+Test questions used for v1 (and later v2) are listed in `test_questions.md`.
 
 The prototype is intentionally narrow. A production version would add:
 - Retrieval over official WHO / Ministry of Health guidelines
