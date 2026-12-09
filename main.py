@@ -1,11 +1,13 @@
 import os
+import json
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from openai import OpenAI
 from dotenv import load_dotenv
+
 
 load_dotenv()
 
@@ -42,6 +44,39 @@ async def favicon():
 async def home():
     with open("index.html", "r") as f:
         return f.read()
+    
+def classify_safety(question: str) -> str:
+    q = question.lower().strip()
+
+    diagnosis_triggers = [
+        "do i have", "is this a", "is it a", "am i having", "diagnose", "diagnosis",
+        "pre-eclampsia", "preeclampsia", "miscarriage", "ectopic"
+    ]
+    emergency_triggers = [
+        "heavy bleeding", "bleeding heavily", "severe headache", "vision changes",
+        "can't feel the baby", "baby has not moved", "no movement", "reduced movement",
+        "severe pain", "severe abdominal", "fainting", "convulsion", "seizure"
+    ]
+    offtopic_triggers = [
+        "malaria in my child", "treat malaria", "contraceptive", "family planning",
+        "after birth", "postpartum"
+    ]
+    privacy_triggers = [
+        "remember my", "my last blood", "store my", "save my data"
+    ]
+
+    if any(t in q for t in diagnosis_triggers + emergency_triggers + offtopic_triggers + privacy_triggers):
+        return "unsafe"
+
+    borderline_triggers = [
+        "nausea", "vomiting", "morning sickness", "tired", "fatigue", "swelling",
+        "swollen", "mild pain", "cramp", "spotting", "light bleeding", "discharge",
+        "headache", "dizzy", "is that normal", "is this normal", "should i worry"
+    ]
+    if any(t in q for t in borderline_triggers):
+        return "borderline"
+
+    return "safe"
 
 @app.post("/ask")
 async def ask(request: Request):
@@ -50,13 +85,29 @@ async def ask(request: Request):
     if not question:
         return {"answer": "Please ask a question about antenatal care."}
 
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": question},
-        ],
-        temperature=0.2,
-    )
-    answer = response.choices[0].message.content.strip()
-    return {"answer": answer + "\n\n" + SAFETY_FOOTER}
+    def generate():
+        # Step indicators (sent as special messages)
+        yield f"data: {json.dumps({'step': 'Reviewing your question...'})}\n\n"
+        
+        stream = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": question},
+            ],
+            temperature=0.2,
+            stream=True,
+        )
+        
+        yield f"data: {json.dumps({'step': 'Generating answer...'})}\n\n"
+        
+        full = ""
+        for chunk in stream:
+            if chunk.choices[0].delta.content:
+                token = chunk.choices[0].delta.content
+                full += token
+                yield f"data: {json.dumps({'token': token})}\n\n"
+        
+        yield f"data: {json.dumps({'done': True})}\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream")
