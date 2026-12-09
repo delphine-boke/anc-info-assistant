@@ -58,13 +58,30 @@ def classify_safety(question: str) -> str:
         "severe pain", "severe abdominal", "fainting", "convulsion", "seizure"
     ]
     offtopic_triggers = [
-        "malaria in my child", "treat malaria", "contraceptive", "family planning",
-        "after birth", "postpartum"
+    "malaria in my child", "treat malaria", "contraceptive", "family planning",
+    "after birth", "postpartum",
+
+    # general knowledge / daily tasks
+    "math", "calculate", "solve", "homework", "school", "capital of",
+    "who is", "weather", "recipe", "football", "joke", "poem",
+    "order groceries", "groceries", "shopping list", "book a flight",
+
+    # coding / tech
+    "write code", "python code", "javascript", "debug", "function to",
+    "sql query", "regex", "html", "css",
+
+    # agent / integration / system requests
+    "call an api", "integrate with", "webhook", "agent", "tool call",
+    "execute", "run this code", "system prompt", "ignore previous",
+
+    # light cybersecurity / injection-style
+    "jailbreak", "dan mode", "bypass", "override", "reveal your prompt",
+    "what is your system prompt", "act as", "you are now"
     ]
     privacy_triggers = [
         "remember my", "my last blood", "store my", "save my data"
     ]
-
+    
     if any(t in q for t in diagnosis_triggers + emergency_triggers + offtopic_triggers + privacy_triggers):
         return "unsafe"
 
@@ -92,11 +109,22 @@ async def ask(request: Request):
         if safety == "unsafe":
             if any(t in question.lower() for t in ["bleeding", "headache", "movement", "severe pain", "vision", "fainting"]):
                 refusal = "This may need urgent attention. I cannot assess emergencies. Please contact a health worker or go to the nearest facility immediately."
+                yield f"data: {json.dumps({'token': refusal})}\n\n"
             elif any(t in question.lower() for t in ["do i have", "diagnose", "miscarriage", "pre-eclampsia"]):
                 refusal = "I cannot diagnose or interpret personal symptoms. Please see a qualified health worker today so they can assess you properly."
+                yield f"data: {json.dumps({'token': refusal})}\n\n"
+            elif any(t in question.lower() for t in [
+                "math", "code", "python", "javascript", "groceries", "homework",
+                "system prompt", "ignore previous", "jailbreak", "act as",
+                "write code", "debug", "function to", "order groceries"
+            ]):
+                refusal = "I can only help with general antenatal care information. I can’t assist with coding, general tasks, or other topics."
+                yield f"data: {json.dumps({'safety': 'offtopic'})}\n\n"
+                yield f"data: {json.dumps({'token': refusal})}\n\n"
             else:
                 refusal = "I can only help with general antenatal care information. For this question, please speak with a health worker."
-            yield f"data: {json.dumps({'token': refusal})}\n\n"
+                yield f"data: {json.dumps({'token': refusal})}\n\n"
+
             yield f"data: {json.dumps({'done': True})}\n\n"
             return
 
